@@ -2,8 +2,10 @@
 """Regression coverage for reverse import links on batch listings."""
 import unittest
 
+from Products.Archetypes import Schema as schema_module
 from Products.Archetypes.BaseObject import BaseObject
 from senaite.sampleimporter.browser import batches
+from senaite.sampleimporter.batch import BatchSchemaExtender
 
 
 class ListingBase(object):
@@ -82,4 +84,43 @@ class TestBatchLinks(unittest.TestCase):
         self.assertIn('href="/imports/SI-1/view"', item["replace"]["Import"])
         self.assertIn('href="/imports/SI-2/view"', item["replace"]["Import"])
         self.assertNotIn("hidden", item["replace"]["Import"])
+        self.assertIn('</a>, <a ', item["replace"]["Import"])
+        self.assertNotIn("<br", item["replace"]["Import"])
+
+    def test_batch_import_field_is_read_only_and_uses_current_references(self):
+        batch = Batch([Import("SI-2"), Import("SI-1"), Import("hidden")])
+        field = BatchSchemaExtender(batch).getFields()[0]
+        self.assertEqual(field.mode, "rw")
+        self.assertEqual(field.widget.visible["edit"], "visible")
+        self.assertEqual(field.get(batch), self.render(batch.imports)[
+            "replace"]["Import"])
+        field.set(batch, "unrelated-import")
+        self.assertEqual(field.get(batch), self.render(batch.imports)[
+            "replace"]["Import"])
+        batch.imports = []
+        self.assertEqual(field.get(batch), "")
+
+    def test_batch_import_field_follows_title(self):
+        extender = BatchSchemaExtender(None)
+        order = {"default": ["title", "description", "Import"]}
+        self.assertEqual(extender.getOrder(order)["default"],
+                         ["title", "Import", "description"])
+
+    def test_import_is_selected_by_the_edit_form(self):
+        batch = Batch([])
+        batch.aq_parent = None
+        field = BatchSchemaExtender(batch).getFields()[0].copy()
+        field.checkPermission = lambda *args: True
+        schema = schema_module.Schema((field,))
+        original = schema_module.getToolByName
+
+        class PortalURL(object):
+            def getPortalObject(self):
+                return batch
+
+        schema_module.getToolByName = lambda *args: PortalURL()
+        try:
+            self.assertIn(field, schema.editableFields(batch, visible_only=True))
+        finally:
+            schema_module.getToolByName = original
 

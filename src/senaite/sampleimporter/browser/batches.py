@@ -4,8 +4,9 @@
 from bika.lims import api
 from bika.lims.browser.batchfolder import BatchFolderContentsView
 from bika.lims.browser.client.views.batches import ClientBatchesView
-from bika.lims.utils import get_link
 from senaite.sampleimporter import senaiteMessageFactory as _
+from senaite.sampleimporter.batch import get_batch_imports
+from senaite.sampleimporter.batch import get_import_links
 
 
 class ImportsColumnMixin(object):
@@ -24,15 +25,10 @@ class ImportsColumnMixin(object):
         item = super(ImportsColumnMixin, self).folderitem(obj, item, index)
         batch = api.get_object(obj)
         item["Creator"] = batch.Creator()
-        imports = [obj for obj in batch.getBRefs("SampleImportBatch")
-                   if api.security.check_permission("View", obj)]
-        imports.sort(key=api.get_id)
+        imports = get_batch_imports(batch)
         item["Import"] = u", ".join(
             api.safe_unicode(api.get_title(obj)) for obj in imports)
-        item["replace"]["Import"] = u"<br />".join(
-            get_link(api.get_url(obj) + "/view",
-                     api.safe_unicode(api.get_title(obj)))
-            for obj in imports)
+        item["replace"]["Import"] = get_import_links(imports)
         return item
 
 

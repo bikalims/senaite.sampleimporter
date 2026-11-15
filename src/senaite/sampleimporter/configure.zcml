@@ -18,6 +18,12 @@
 
   <!-- Package includes -->
   <include package=".browser"/>
+  <include package="archetypes.schemaextender"/>
+
+  <adapter
+      name="senaite.sampleimporter.batch"
+      factory=".batch.BatchSchemaExtender"
+      provides="archetypes.schemaextender.interfaces.ISchemaExtender" />
 
   <!-- Static resource directory -->
   <browser:resourceDirectory
