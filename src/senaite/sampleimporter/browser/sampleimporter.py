@@ -25,6 +25,7 @@ from bika.lims.browser import BrowserView, ulocalized_time
 from bika.lims.browser.bika_listing import BikaListingView
 from bika.lims.interfaces import IClient
 from bika.lims.utils import tmpID
+from bika.lims.utils import get_link
 from bika.lims.workflow import getTransitionDate
 from plone.app.contentlisting.interfaces import IContentListing
 from plone.app.layout.globals.interfaces import IViewView
@@ -75,6 +76,7 @@ class SampleImportsView(BikaListingView):
 
         self.columns = {
             "Title": {"title": _("Title")},
+            "Batch": {"title": _("Batch"), "sortable": False},
             "Client": {"title": _("Client")},
             "Contact": {"title": _("Contact")},
             "Filename": {"title": _("Filename")},
@@ -118,6 +120,13 @@ class SampleImportsView(BikaListingView):
             )
             items[x]["Creator"] = obj.Creator()
             items[x]["Filename"] = obj.getFilename()
+            items[x]["Batch"] = ""
+            batch = obj.getBatch()
+            if batch and api.security.check_permission("View", batch):
+                items[x]["Batch"] = api.get_title(batch)
+                items[x]["replace"]["Batch"] = get_link(
+                    api.get_url(batch),
+                    api.safe_unicode(api.get_title(batch)))
             parent = obj.aq_parent
             items[x]["Client"] = parent if IClient.providedBy(parent) else ""
             items[x]["replace"]["Client"] = "<a href='%s'>%s</a>" % (
@@ -149,6 +158,7 @@ class ClientSampleImportsView(SampleImportsView):
 
         self.columns = {
             "Title": {"title": _("Title")},
+            "Batch": {"title": _("Batch"), "sortable": False},
             "Creator": {"title": _("Creator")},
             "Filename": {"title": _("Filename")},
             "DateCreated": {"title": _("Date Created")},

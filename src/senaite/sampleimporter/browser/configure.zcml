@@ -6,6 +6,22 @@
     <include package=".workflow"/>
 
     <browser:page
+      for="bika.lims.interfaces.IBatchFolder"
+      name="base_view"
+      class=".batches.BatchImportsView"
+      permission="cmf.ListFolderContents"
+      layer="senaite.sampleimporter.interfaces.ISenaiteSampleImporterLayer"
+    />
+
+    <browser:page
+      for="bika.lims.interfaces.IClient"
+      name="batches"
+      class=".batches.ClientBatchImportsView"
+      permission="zope2.View"
+      layer="senaite.sampleimporter.interfaces.ISenaiteSampleImporterLayer"
+    />
+
+    <browser:page
       for="bika.lims.interfaces.IClient"
       name="sampleimports"
       class="senaite.sampleimporter.browser.sampleimporter.ClientSampleImportsView"
