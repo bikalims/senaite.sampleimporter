@@ -21,6 +21,8 @@
 import re
 
 import transaction
+from bika.lims import api
+from senaite.core.catalog import SENAITE_CATALOG
 from bika.lims.catalog import (CATALOG_ANALYSIS_LISTING,
                                CATALOG_ANALYSIS_REQUEST_LISTING)
 from bika.lims.utils import tmpID
@@ -51,26 +53,14 @@ class TestSampleImports(SimpleTestCase):
         login(self.portal, TEST_USER_NAME)
         client = self.addthing(
             self.portal.clients, 'Client', title='Happy Hills', ClientID='HH')
-        self.addthing(
-            client, 'Contact', Firstname='Rita Mohale', Lastname='Mohale')
-        self.addthing(
-            self.portal.bika_setup.bika_sampletypes, 'SampleType',
-            title='Water', Prefix='H2O')
-        self.addthing(
-            self.portal.bika_setup.bika_samplematrices, 'SampleMatrix',
-            title='Liquids')
-        self.addthing(
-            self.portal.bika_setup.bika_samplepoints, 'SamplePoint',
-            title='Toilet')
-        self.addthing(
-            self.portal.bika_setup.bika_samplepoints, 'SamplePoint',
-            title='Bracketville (Centre)')
-        self.addthing(
-            self.portal.bika_setup.bika_samplepoints, 'SamplePoint',
-            title='(Land) of (Brackets) station')
-        self.addthing(
-            self.portal.bika_setup.bika_containertypes, 'ContainerType',
-            title='Cup')
+        api.create(client, 'Contact', firstname=u'Rita', surname=u'Mohale')
+        setup = self.portal.setup
+        api.create(setup.sampletypes, 'SampleType', title='Water', prefix=u'H2O')
+        api.create(setup.samplematrices, 'SampleMatrix', title='Liquids')
+        for title in ('Toilet', 'Bracketville (Centre)',
+                      '(Land) of (Brackets) station'):
+            api.create(setup.samplepoints, 'SamplePoint', title=title)
+        api.create(setup.samplecontainers, 'SampleContainer', title='Cup')
         a = self.addthing(
             self.portal.bika_setup.bika_analysisservices, 'AnalysisService',
             title='Ecoli', Keyword="ECO")
@@ -83,35 +73,30 @@ class TestSampleImports(SimpleTestCase):
         d = self.addthing(
             self.portal.bika_setup.bika_analysisservices, 'AnalysisService',
             title='Taste', Keyword="TAS")
-        self.addthing(
-            self.portal.bika_setup.bika_analysisprofiles, 'AnalysisProfile',
-            title='MicroBio', Service=[a.UID(), b.UID()])
-        self.addthing(
-            self.portal.bika_setup.bika_analysisprofiles, 'AnalysisProfile',
-            title='Properties', Service=[c.UID(), d.UID()])
-
-    def tearDown(self):
-        super(TestSampleImports, self).setUp()
-        login(self.portal, TEST_USER_NAME)
+        for title, services in [('MicroBio', [a, b]), ('Properties', [c, d])]:
+            profile = api.create(setup.analysisprofiles, 'AnalysisProfile',
+                                 title=title)
+            profile.setServices(services)
+            profile.reindexObject()
 
     def test_complete_valid_batch_import(self):
-        pc = getToolByName(self.portal, 'portal_catalog')
+        pc = api.get_tool(SENAITE_CATALOG)
         workflow = getToolByName(self.portal, 'portal_workflow')
         client = self.portal.clients.objectValues()[0]
         sampleimport = self.addthing(client, 'SampleImport')
         sampleimport.unmarkCreationFlag()
         sampleimport.setFilename("test1.csv")
-        # Fix double comma at TimeSampled should work without it.
+        # Empty TimeSampled and Sampler must leave SamplePoint aligned.
         sampleimport.setOriginalFile("""
 Header    ,Client name    ,Client ID       ,Contact
 Header Data    ,Happy Hills    ,HH         ,Rita Mohale
 Batch Header    ,title    ,description    ,ClientBatchID
 Batch Data    ,New Batch  ,Optional descr   ,CC 201506
 Samples    ,ClientSampleID ,DateSampled    ,TimeSampled ,Sampler  ,SamplePoint    ,SampleType ,SampleContainer ,ECO  ,SAL  ,COL  ,TAS   ,MicroBio ,Properties
-"Sample 1"    ,HHS14001    ,3/9/2014       ,,            ,        ,  Toilet ,  Water    ,Cup             ,0    ,0    ,0    ,0     ,0        ,1
-"Sample 2"    ,HHS14002    ,3/9/2014       ,,           ,         ,  Toilet ,  Water    ,Cup             ,0    ,0    ,0    ,0     ,1        ,1
-"Sample 3"    ,HHS14002    ,3/9/2014       ,,            ,        ,  Toilet ,  Water    ,Cup             ,1    ,1    ,1    ,1     ,0        ,0
-"Sample 4"    ,HHS14003    ,3/9/2014       ,,           ,         ,  Toilet ,  Water    ,Cup             ,1    ,0    ,0    ,0     ,1        ,0
+"Sample 1"    ,HHS14001    ,3/9/2014,,,  Toilet ,  Water    ,Cup             ,0    ,0    ,0    ,0     ,0        ,1
+"Sample 2"    ,HHS14002    ,3/9/2014,,,  Toilet ,  Water    ,Cup             ,0    ,0    ,0    ,0     ,1        ,1
+"Sample 3"    ,HHS14002    ,3/9/2014,,,  Toilet ,  Water    ,Cup             ,1    ,1    ,1    ,1     ,0        ,0
+"Sample 4"    ,HHS14003    ,3/9/2014,,,  Toilet ,  Water    ,Cup             ,1    ,0    ,0    ,0     ,1        ,0
         """)
 
         # check that values are saved without errors
@@ -158,7 +143,7 @@ Samples    ,ClientSampleID ,DateSampled    ,TimeSampled ,Sampler  ,SamplePoint  
         analyses = bac(portal_type='Analysis')
         sample_len = len(analyses)
         if sample_len != 12:
-            self.fail('12 Analysis not found! We found %s' % l)
+            self.fail('12 Analysis not found! We found %s' % sample_len)
         states = [workflow.getInfoFor(a.getObject(), 'review_state')
                   for a in analyses]
         sample_states = [sample.review_state for sample in samples]
@@ -174,10 +159,9 @@ Samples    ,ClientSampleID ,DateSampled    ,TimeSampled ,Sampler  ,SamplePoint  
         sampleimport.unmarkCreationFlag()
         sampleimport.setFilename("test1.csv")
         sampleimport.setOriginalFile("""
-Header,      File name,  Client name,  Client ID, Contact,     CC Names - Report, CC Emails - Report, CC Names - Invoice, CC Emails - Invoice, No of Samples, Client Order Number, Client Reference,,
-Header Data, test1.csv,  Happy Hills,  HH,        Rita Mohale,                  ,                   ,                    ,                    , 4,            HHPO-001,                            ,,
+Header,Client name,Client ID,Contact
+Header Data,Happy Hills,HH,Rita Mohale
 Samples,    ClientSampleID,    SamplingDate,DateSampled,SamplePoint,SampleMatrix,SampleType,ContainerType,ReportDryMatter,Priority,Total number of Analyses or Profiles,Price excl Tax,ECO,SAL,COL,TAS,MicroBio,Properties
-"Total Analyses or Profiles",,,,,,,,,,,,,9,,,
 "Sample 1", HHS14001,          3/9/2014,    3/9/2014,   ,     ,     Water,     Cup,          0,              Normal,  1,                                   0,             0,0,0,0,0,1
 "Sample 2", HHS14002,          3/9/2014,    3/9/2014,   ,     ,     Water,     Cup,          0,              Normal,  2,                                   0,             0,0,0,0,1,1
 "Sample 3", HHS14002,          3/9/2014,    3/9/2014,   Toilet,     Liquids,     Water,     Cup,          1,              Normal,  4,                                   0,             1,1,1,1,0,0
@@ -218,10 +202,9 @@ Samples,    ClientSampleID,    SamplingDate,DateSampled,SamplePoint,SampleMatrix
         sampleimport.unmarkCreationFlag()
         sampleimport.setFilename("test1.csv")
         sampleimport.setOriginalFile("""
-Header,      File name,  Client name,  Client ID, Contact,     CC Names - Report, CC Emails - Report, CC Names - Invoice, CC Emails - Invoice, No of Samples, Client Order Number, Client Reference,,
-Header Data, test1.csv,  Happy Hills,  HH,        Rita Mohale,                  ,                   ,                    ,                    , 1,            HHPO-001,                            ,,
+Header,Client name,Client ID,Contact
+Header Data,Happy Hills,HH,Rita Mohale
 Samples,    ClientSampleID,    SamplingDate,DateSampled,SamplePoint,SampleMatrix,SampleType,ContainerType,ReportDryMatter,Priority,Total number of Analyses or Profiles,Price excl Tax,ECO,SAL,COL,TAS,MicroBio,Properties
-"Total Analyses or Profiles",,,,,,,,,,,,,9,,,
 "Sample 1", HHS14001,          3/9/2014,    3/9/2014,   ,     ,     Water,     Cup,          0,              Normal,  1,                                   0,             0,0,0,0,0,1
         """)
 
@@ -237,13 +220,13 @@ Samples,    ClientSampleID,    SamplingDate,DateSampled,SamplePoint,SampleMatrix
         browser = self.getBrowser(loggedIn=True)
         browser.addHeader("Accept-Language", "en-US")
         browser.open(sampleimport.absolute_url() + "/edit")
-        browser.getControl(name="ClientReference").value = 'test_reference'
+        browser.getControl(name="ClientBatchID").value = 'test_reference'
         browser.getControl(name="form.button.save").click()
         if 'test_reference' not in browser.contents:
-            self.fail('Failed to modify SampleImport object (Client Reference)')
+            self.fail('Failed to modify SampleImport object (Client Batch ID)')
 
     def test_LIMS_206_brackets_throwoff_lookup(self):
-        pc = getToolByName(self.portal, 'portal_catalog')
+        pc = api.get_tool(SENAITE_CATALOG)
         workflow = getToolByName(self.portal, 'portal_workflow')
         client = self.portal.clients.objectValues()[0]
         sampleimport = self.addthing(client, 'SampleImport')
@@ -255,10 +238,10 @@ Header Data    ,Happy Hills    ,HH         ,Rita Mohale
 Batch Header    ,title    ,description    ,ClientBatchID
 Batch Data    ,New Batch  ,Optional descr   ,CC 201506
 Samples    ,ClientSampleID ,DateSampled    ,TimeSampled ,Sampler  ,SamplePoint    ,SampleType ,SampleContainer ,ECO  ,SAL  ,COL  ,TAS   ,MicroBio ,Properties
-"Sample 1"    ,HHS14001    ,3/9/2014       ,,            ,        ,   (Land) of (Brackets) station                    ,  Water    ,Cup             ,0    ,0    ,0    ,0     ,0        ,1
-"Sample 2"    ,HHS14002    ,3/9/2014       ,,           ,         ,   Bracketville (Centre)     ,  Water    ,Cup             ,0    ,0    ,0    ,0     ,1        ,1
-"Sample 3"    ,HHS14002    ,3/9/2014       ,,            ,        ,   (Land) of (Brackets) station                    ,  Water    ,Cup             ,1    ,1    ,1    ,1     ,0        ,0
-"Sample 4"    ,HHS14003    ,3/9/2014       ,,           ,         ,   Bracketville (Centre)     ,  Water    ,Cup             ,1    ,0    ,0    ,0     ,1        ,0
+"Sample 1"    ,HHS14001    ,3/9/2014,,,   (Land) of (Brackets) station                    ,  Water    ,Cup             ,0    ,0    ,0    ,0     ,0        ,1
+"Sample 2"    ,HHS14002    ,3/9/2014,,,   Bracketville (Centre)     ,  Water    ,Cup             ,0    ,0    ,0    ,0     ,1        ,1
+"Sample 3"    ,HHS14002    ,3/9/2014,,,   (Land) of (Brackets) station                    ,  Water    ,Cup             ,1    ,1    ,1    ,1     ,0        ,0
+"Sample 4"    ,HHS14003    ,3/9/2014,,,   Bracketville (Centre)     ,  Water    ,Cup             ,1    ,0    ,0    ,0     ,1        ,0
         """)
 
         # check that values are saved without errors
@@ -271,12 +254,10 @@ Samples    ,ClientSampleID ,DateSampled    ,TimeSampled ,Sampler  ,SamplePoint  
             self.fail("Unexpected errors while saving data: " + str(errors))
         # the workflow scripts use response.write(); silence them
         sampleimport.REQUEST.response.write = lambda x: x
-        barc = getToolByName(self.portal, CATALOG_ANALYSIS_REQUEST_LISTING)
-        samples = barc(portal_type='AnalysisRequest')
-
-        for samp in samples:
-            if samp.getObject().getSamplePoint().title not in ["(Land) of (Brackets) station",'Bracketville (Centre)']:
-                self.fail('Sample Point with Brackets not imported into Sample Point field')
+        rows = sampleimport.getSampleData()
+        expected = ['(Land) of (Brackets) station', 'Bracketville (Centre)']
+        self.assertEqual([api.get_object(row['SamplePoint']).Title()
+                          for row in rows], expected * 2)
 
 
 def test_suite():

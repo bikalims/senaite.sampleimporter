@@ -19,6 +19,7 @@
 # Some rights reserved, see README and LICENSE.
 
 from senaite.sampleimporter import PRODUCT_NAME
+from Products.CMFPlone.utils import get_installer
 from senaite.sampleimporter.tests.base import SimpleTestCase
 
 
@@ -27,12 +28,12 @@ class TestSetup(SimpleTestCase):
     """
 
     def test_is_bika_lims_installed(self):
-        qi = self.portal.portal_quickinstaller
-        self.assertTrue(qi.isProductInstalled("senaite.core"))
+        qi = get_installer(self.portal, self.request)
+        self.assertTrue(qi.is_product_installed("senaite.core"))
 
     def test_is_senaite_sampleimporter_installed(self):
-        qi = self.portal.portal_quickinstaller
-        self.assertTrue(qi.isProductInstalled(PRODUCT_NAME))
+        qi = get_installer(self.portal, self.request)
+        self.assertTrue(qi.is_product_installed(PRODUCT_NAME))
 
 
 def test_suite():

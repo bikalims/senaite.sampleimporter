@@ -273,7 +273,7 @@ def setup_id_formatting(portal, format=None):
             setup_id_formatting(portal, format=formatting)
         return
 
-    bs = portal.bika_setup
+    bs = portal.setup
     p_type = format.get("portal_type", None)
     if not p_type:
         return

@@ -18,10 +18,10 @@
 # Copyright 2019 by it's authors.
 # Some rights reserved, see README and LICENSE.
 
+import transaction
 from senaite.core.tests.base import BaseTestCase
 from senaite.core.tests.layers import BASE_LAYER_FIXTURE
 from plone.app.testing import FunctionalTesting
-from plone.app.testing import PLONE_FIXTURE
 from plone.app.testing import PloneSandboxLayer
 from plone.app.testing import TEST_USER_ID
 from plone.app.testing import applyProfile
@@ -33,17 +33,17 @@ from senaite.sampleimporter import PRODUCT_NAME
 class SimpleTestLayer(PloneSandboxLayer):
     """Setup Plone with installed AddOn only
     """
-    defaultBases = (BASE_LAYER_FIXTURE, PLONE_FIXTURE,)
+    defaultBases = (BASE_LAYER_FIXTURE,)
 
     def setUpZope(self, app, configurationContext):
         super(SimpleTestLayer, self).setUpZope(app, configurationContext)
 
         # Load ZCML
-        import senaite.core
+        import Products.DataGridField
         import senaite.lims
         import senaite.sampleimporter
 
-        self.loadZCML(package=senaite.core)
+        self.loadZCML(package=Products.DataGridField)
         self.loadZCML(package=senaite.lims)
         self.loadZCML(package=senaite.sampleimporter)
 
@@ -54,9 +54,9 @@ class SimpleTestLayer(PloneSandboxLayer):
         super(SimpleTestLayer, self).setUpPloneSite(portal)
 
         # Apply Setup Profile (portal_quickinstaller)
-        applyProfile(portal, "senaite.core:default")
         applyProfile(portal, "senaite.lims:default")
         applyProfile(portal, "senaite.sampleimporter:default")
+        transaction.commit()
 
 
 ###
