@@ -1,0 +1,5 @@
+<object name="portal_actions">
+  <object name="object" meta_type="CMF Action Category">
+    <object name="sampleimports" remove="true" />
+  </object>
+</object>

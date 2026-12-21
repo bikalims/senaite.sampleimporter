@@ -1,0 +1,3 @@
+<object name="portal_workflow">
+  <object name="senaite_sampleimporter_workflow" remove="true" />
+</object>

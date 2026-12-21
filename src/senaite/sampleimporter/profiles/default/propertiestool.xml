@@ -3,7 +3,7 @@
 <object name="portal_properties" meta_type="Plone Properties Tool">
 
  <object name="navtree_properties" meta_type="Plone Property Sheet">
-  <property name="metaTypesNotToList" type="lines">
+  <property name="metaTypesNotToList" type="lines" purge="False">
     <element value="SampleImport"/>
   </property>
  </object>

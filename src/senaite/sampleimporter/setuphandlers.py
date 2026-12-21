@@ -18,7 +18,9 @@
 # Copyright 2019 by it's authors.
 # Some rights reserved, see README and LICENSE.
 
+from Products.CMFPlone.interfaces import INonInstallable
 from Products.DCWorkflow.Guard import Guard
+from zope.interface import implementer
 from bika.lims import api
 from senaite.core.catalog import setup_catalog
 from senaite.core.setuphandlers import setup_core_catalogs
@@ -52,6 +54,34 @@ WORKFLOWS_TO_UPDATE = {
 }
 
 
+@implementer(INonInstallable)
+class HiddenProfiles(object):
+
+    def getNonInstallableProfiles(self):
+        return [PRODUCT_NAME + ":uninstall"]
+
+
+def uninstall(portal_setup):
+    portal = portal_setup.aq_parent
+    portal.portal_workflow.setChainForPortalTypes(["SampleImport"], None)
+    client = portal.portal_types.getTypeInfo("Client")
+    if client is not None:
+        client.allowed_content_types = [
+            name for name in client.allowed_content_types
+            if name != "SampleImport"]
+
+    formats = portal.setup.getIDFormatting()
+    portal.setup.setIDFormatting([
+        row for row in formats if row.get("portal_type") != "SampleImport"])
+
+    nav = portal.portal_properties.navtree_properties
+    hidden = nav.getProperty("metaTypesNotToList", ())
+    if "SampleImport" in hidden:
+        nav.manage_changeProperties(
+            metaTypesNotToList=[name for name in hidden
+                                if name != "SampleImport"])
+
+
 def pre_install(portal_setup):
     """Runs before the first import step of the *default* profile
     This handler is registered as a *pre_handler* in the generic setup profile
@@ -81,8 +111,9 @@ def post_install(portal_setup):
     # Allow SampleImport type in Client
     client_fti = portal.portal_types.getTypeInfo("Client")
     allowed_types = list(client_fti.allowed_content_types)
-    allowed_types.append('SampleImport')
-    client_fti.allowed_content_types = allowed_types
+    if "SampleImport" not in allowed_types:
+        allowed_types.append("SampleImport")
+        client_fti.allowed_content_types = allowed_types
 
     # Setup catalogs
     # setup_core_catalogs(portal)
